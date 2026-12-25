@@ -5776,7 +5776,7 @@ public class Theme {
 
         // Liquid Glass (iOS 27 style): translucent glass surfaces, iOS palette.
         // Default day/night themes for this build.
-        themeInfo = new ThemeInfo();
+        ThemeInfo themeInfo = new ThemeInfo();
         themeInfo.name = "Liquid Glass";
         themeInfo.assetName = "liquidglass.attheme";
         themeInfo.previewBackgroundColor = 0xffe9eef5;
@@ -5824,7 +5824,7 @@ public class Theme {
         themes.add(themeInfo);
         themesDict.put("Liquid Glass Dark", currentNightTheme = themeInfo);
 
-        ThemeInfo themeInfo = new ThemeInfo();
+        themeInfo = new ThemeInfo();
         themeInfo.name = "Blue";
         themeInfo.assetName = "bluebubbles.attheme";
         themeInfo.previewBackgroundColor = 0xff95beec;
