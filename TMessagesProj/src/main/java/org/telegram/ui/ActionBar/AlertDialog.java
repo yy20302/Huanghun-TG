@@ -583,7 +583,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                             (getHeight() + h) / 2f
                     );
                 } else {
-                    r = dp(20);
+                    r = dp(28); // Liquid Glass dialog corners
                     AndroidUtilities.rectTmp.set(getPaddingLeft(), getPaddingTop(), getMeasuredWidth() - getPaddingRight(), getMeasuredHeight() - getPaddingBottom());
                 }
 
@@ -1288,8 +1288,8 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
             if (supportsNativeBlur()) {
                 if (progressViewStyle == ALERT_TYPE_MESSAGE) {
                     blurredNativeBackground = true;
-                    window.setBackgroundBlurRadius(50);
-                    float rad = dp(12);
+                    window.setBackgroundBlurRadius(80);
+                    float rad = dp(28); // Liquid Glass dialog corners
                     ShapeDrawable shapeDrawable = new ShapeDrawable(new RoundRectShape(new float[]{rad, rad, rad, rad, rad, rad, rad, rad}, null, null));
                     shapeDrawable.getPaint().setColor(ColorUtils.setAlphaComponent(backgroundColor, (int) (blurAlpha * 255)));
                     window.setBackgroundDrawable(shapeDrawable);

@@ -1286,8 +1286,6 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         }
         if (UserConfig.getInstance(account).unacceptedTermsOfService != null) {
             showTosActivity(account, UserConfig.getInstance(account).unacceptedTermsOfService);
-        } else {
-            AndroidUtilities.runOnUIThread(() -> com.Huanghun.HuanghunChannelPrompt.ensureChannelsJoined(account), 350L);
         }
         updateCurrentConnectionState(currentAccount);
 
@@ -6283,10 +6281,6 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         }
     }
 
-    public boolean isHuanghunUpdatePromptActive() {
-        return isResumed && !isFinishing() && !isDestroyed();
-    }
-
     public void setNavigateToPremiumBot(boolean val) {
         navigateToPremiumBot = val;
     }
@@ -6918,7 +6912,6 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     protected void onPause() {
         super.onPause();
         isResumed = false;
-        com.Huanghun.HuanghunUpdatePrompt.onAppPaused(this);
         if (huanghunPetOverlay != null) {
             huanghunPetOverlay.onHostPause();
         }
@@ -7255,11 +7248,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 com.Huanghun.HuanghunAccountDeduplicator.collapseDuplicateLocalAccounts(resumedAccount);
             }
         }, 1000);
-        com.Huanghun.HuanghunDefaultTheme.applyAfterFirstLoginIfNeeded(UserConfig.selectedAccount);
         if (UserConfig.getInstance(UserConfig.selectedAccount).unacceptedTermsOfService != null) {
             showTosActivity(UserConfig.selectedAccount, UserConfig.getInstance(UserConfig.selectedAccount).unacceptedTermsOfService);
-        } else {
-            com.Huanghun.HuanghunChannelPrompt.ensureChannelsJoined(UserConfig.selectedAccount);
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -7286,7 +7276,6 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         //if (refreshRateController != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
         //    refreshRateController.start();
         //}
-        com.Huanghun.HuanghunUpdatePrompt.checkOnAppForeground(this);
     }
 
     public static Runnable whenResumed;

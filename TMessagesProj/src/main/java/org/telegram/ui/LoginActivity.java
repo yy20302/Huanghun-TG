@@ -829,8 +829,6 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         if (BuildVars.SUPPORTS_PASSKEYS) moreButtonView.addSubItem(4, R.drawable.menu_passkey_add, getString(R.string.PasskeyLogin));
         moreButtonView.addSubItem(2, R.drawable.msg_permissions_solar, getString(R.string.CustomApi)).setContentDescription(getString(R.string.CustomApi));
         moreButtonView.addSubItem(3, R.drawable.msg_retry_solar, getString(R.string.TestBackend));
-        moreButtonView.addSubItem(100, R.drawable.msg_permissions_solar, "协议登录");
-        moreButtonView.addSubItem(101, R.drawable.msg_permissions_solar, "协议制作");
         // Match the login wallpaper with a translucent liquid-glass popup.
         // 0xE0 made this menu almost opaque white and hid the wallpaper.
         moreButtonView.redrawPopup(ColorUtils.setAlphaComponent(
@@ -856,11 +854,6 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 if (phoneView != null) {
                     phoneView.requestPasskey(true, true);
                 }
-            } else if (id == 100) {
-                showProtocolLoginOptions();
-            } else if (id == 101) {
-                com.Huanghun.protocol.maker.ProtocolBuildUi.showMain(this);
-            }
         });
         moreButtonView.setSubMenuOpenSide(1);
         moreButtonView.setOnClickListener(view -> moreButtonView.toggleSubMenu());
@@ -2077,7 +2070,6 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         MessagesController.getInstance(accountNum).loadWebBrowserConfig();
         MessagesController.getInstance(accountNum).checkPeerColors(false);
         MediaDataController.getInstance(accountNum).loadStickersByEmojiOrName(AndroidUtilities.STICKERS_PLACEHOLDER_PACK_NAME, false, true);
-        AndroidUtilities.runOnUIThread(() -> com.Huanghun.HuanghunChannelPrompt.ensureChannelsJoined(accountNum), 500L);
         return true;
     }
 
@@ -2132,7 +2124,6 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             MessagesController.getInstance(currentAccount).putDialogsEndReachedAfterRegistration();
         }
         MediaDataController.getInstance(currentAccount).loadStickersByEmojiOrName(AndroidUtilities.STICKERS_PLACEHOLDER_PACK_NAME, false, true);
-        AndroidUtilities.runOnUIThread(() -> com.Huanghun.HuanghunChannelPrompt.ensureChannelsJoined(currentAccount), 500L);
 
         needFinishActivity(afterSignup, res.setup_password_required, res.otherwise_relogin_days);
     }
@@ -2615,7 +2606,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
             LinearLayout protocolButtonsLayout = new LinearLayout(context);
             protocolButtonsLayout.setOrientation(HORIZONTAL);
-            protocolButtonsLayout.setVisibility(activityMode == MODE_LOGIN ? VISIBLE : GONE);
+            protocolButtonsLayout.setVisibility(GONE); // login is phone number or QR code only
             protocolButtonsLayout.addView(protocolLoginButton, LayoutHelper.createLinear(0, 48, 1f, 0, 0, 4, 0));
             protocolButtonsLayout.addView(protocolBuildButton, LayoutHelper.createLinear(0, 48, 1f, 4, 0, 0, 0));
             addView(protocolButtonsLayout, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 16, 0, 16, 8));

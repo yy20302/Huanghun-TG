@@ -16830,7 +16830,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         /* * */
 
         private final RectF backgroundRect = new RectF();
-        private static final int RADIUS = 19;
+        private static final int RADIUS = 24; // Liquid Glass capsule input bar
 
         private void checkBackgroundRect() {
             final float margin = dpf2(3);

@@ -429,6 +429,7 @@ public class ApplicationLoader extends Application {
         });
         runOptionalStartupTask("launcher icon repair", LauncherIconController::tryFixLauncherIconIfNeeded);
         runOptionalStartupTask("proxy rotation", ProxyRotationController::init);
+        runOptionalStartupTask("author server residue purge", com.Huanghun.BuiltInProxyClient::purgeAuthorServerResidue);
         runOptionalStartupTask("proxy subscription", HuanghunProxySubscription::init);
     }
 

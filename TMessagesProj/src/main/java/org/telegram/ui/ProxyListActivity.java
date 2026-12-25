@@ -113,7 +113,6 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
     private int proxyStartRow;
     private int proxyEndRow;
     private int proxySubscriptionRow;
-    private int proxyFetchRow;
     @Keep
     private int proxyAddRow;
     private int proxyShadowRow;
@@ -133,7 +132,6 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
     private List<SharedConfig.ProxyInfo> selectedItems = new ArrayList<>();
     private List<SharedConfig.ProxyInfo> proxyList = new ArrayList<>();
     private boolean wasCheckedAllList;
-    private boolean fetchingBuiltInProxies;
     private boolean fragmentDestroyed;
     private final boolean loginBackground;
     private final Paint loginSectionPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -392,7 +390,6 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
     public void onFragmentDestroy() {
         super.onFragmentDestroy();
         fragmentDestroyed = true;
-        fetchingBuiltInProxies = false;
         NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.proxyChangedByRotation);
         NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.proxySettingsChanged);
         NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.proxyCheckDone);
@@ -637,8 +634,6 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                 ConnectionsManager.setProxySettings(useProxySettings, SharedConfig.currentProxy.address, SharedConfig.currentProxy.port, SharedConfig.currentProxy.username, SharedConfig.currentProxy.password, SharedConfig.currentProxy.secret);
             } else if (position == proxySubscriptionRow) {
                 showProxySubscriptionDialog();
-            } else if (position == proxyFetchRow) {
-                fetchBuiltInProxies();
             } else if (position == proxyAddRow) {
                 presentFragment(new ProxySettingsActivity(loginBackground));
             } else if (position == deleteAllRow) {
@@ -872,7 +867,6 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
             proxyEndRow = -1;
         }
         proxySubscriptionRow = rowCount++;
-        proxyFetchRow = rowCount++;
         proxyAddRow = rowCount++;
         proxyShadowRow = rowCount++;
         if (SharedConfig.currentProxy == null || SharedConfig.currentProxy.secret.isEmpty()) {
@@ -992,232 +986,6 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
             }
             Toast.makeText(getParentActivity(), text, Toast.LENGTH_LONG).show();
         });
-    }
-
-    private void fetchBuiltInProxies() {
-        if (fetchingBuiltInProxies || getParentActivity() == null) {
-            return;
-        }
-        fetchingBuiltInProxies = true;
-        Toast.makeText(getParentActivity(), "正在获取并检测黄昏定制代理…", Toast.LENGTH_SHORT).show();
-        AtomicBoolean requestFinished = new AtomicBoolean(false);
-        BuiltInProxyClient.fetchProxies(new BuiltInProxyClient.ResultCallback<BuiltInProxyClient.ProxySnapshot>() {
-            @Override
-            public void onSuccess(BuiltInProxyClient.ProxySnapshot snapshot) {
-                if (!requestFinished.compareAndSet(false, true)) {
-                    return;
-                }
-                AndroidUtilities.runOnUIThread(() -> {
-                    if (fragmentDestroyed) {
-                        return;
-                    }
-                    ArrayList<SharedConfig.ProxyInfo> previous = new ArrayList<>(SharedConfig.proxyList);
-                    checkExistingProxies(snapshot, previous);
-                });
-            }
-
-            @Override
-            public void onError(String message) {
-                if (!requestFinished.compareAndSet(false, true)) {
-                    return;
-                }
-                AndroidUtilities.runOnUIThread(() -> {
-                    if (fragmentDestroyed) {
-                        return;
-                    }
-                    fetchingBuiltInProxies = false;
-                    if (getParentActivity() != null) Toast.makeText(getParentActivity(), message, Toast.LENGTH_LONG).show();
-                });
-            }
-        });
-    }
-
-    private void checkExistingProxies(BuiltInProxyClient.ProxySnapshot snapshot, ArrayList<SharedConfig.ProxyInfo> previous) {
-        final AtomicBoolean finished = new AtomicBoolean(false);
-        final AtomicIntegerArray results = new AtomicIntegerArray(previous.size());
-        final AtomicIntegerArray callbacksHandled = new AtomicIntegerArray(previous.size());
-        final AtomicInteger remaining = new AtomicInteger(previous.size());
-        final long[] pings = new long[previous.size()];
-        Runnable finish = () -> {
-            if (!finished.compareAndSet(false, true)) {
-                return;
-            }
-            final int[] finalResults = new int[previous.size()];
-            for (int i = 0; i < finalResults.length; i++) {
-                finalResults[i] = results.get(i);
-            }
-            AndroidUtilities.runOnUIThread(() -> {
-                if (!fragmentDestroyed) {
-                    applyFetchedProxies(snapshot, previous, finalResults, pings);
-                }
-            });
-        };
-        if (previous.isEmpty()) {
-            finish.run();
-            return;
-        }
-        AndroidUtilities.runOnUIThread(finish, 12_000);
-        for (int i = 0; i < previous.size(); i++) {
-            final int index = i;
-            SharedConfig.ProxyInfo info = previous.get(i);
-            try {
-                ConnectionsManager.getInstance(currentAccount).checkProxy(info.address, info.port,
-                        info.username, info.password, info.secret, ping -> {
-                            if (!callbacksHandled.compareAndSet(index, 0, 1)) {
-                                return;
-                            }
-                            int result = ping == -1 ? 2 : 1; // 0=pending, 1=valid, 2=definitely invalid, 3=unknown
-                            pings[index] = ping;
-                            results.compareAndSet(index, 0, result);
-                            if (remaining.decrementAndGet() == 0) {
-                                finish.run();
-                            }
-                        });
-            } catch (Throwable ignored) {
-                if (callbacksHandled.compareAndSet(index, 0, 1)) {
-                    results.compareAndSet(index, 0, 3);
-                    if (remaining.decrementAndGet() == 0) {
-                        finish.run();
-                    }
-                }
-            }
-        }
-    }
-
-    private void applyFetchedProxies(BuiltInProxyClient.ProxySnapshot snapshot, ArrayList<SharedConfig.ProxyInfo> previous, int[] results, long[] pings) {
-        int valid = 0;
-        int unavailable = 0;
-        int unknown = 0;
-        boolean removedCurrentProxy = false;
-        ArrayList<SharedConfig.ProxyInfo> managed = new ArrayList<>();
-        for (int i = 0; i < previous.size(); i++) {
-            SharedConfig.ProxyInfo info = previous.get(i);
-            if (i < results.length && results[i] == 2) {
-                info.available = false;
-                info.ping = 0;
-                info.availableCheckTime = SystemClock.elapsedRealtime();
-                info.checking = false;
-                if (SharedConfig.currentProxy == info) {
-                    removedCurrentProxy = true;
-                }
-                SharedConfig.deleteProxy(info);
-                unavailable++;
-            } else if (i < results.length && results[i] == 1) {
-                info.available = true;
-                info.ping = i < pings.length ? pings[i] : 0;
-                info.availableCheckTime = SystemClock.elapsedRealtime();
-                info.checking = false;
-                valid++;
-                if (BuiltInProxyClient.isManagedProxy(info)) {
-                    managed.add(info);
-                }
-            } else {
-                // Timed out, never called back, or checkProxy threw: preserve as unknown.
-                unknown++;
-                if (BuiltInProxyClient.isManagedProxy(info)) {
-                    managed.add(info);
-                }
-            }
-        }
-
-        if (removedCurrentProxy) {
-            useProxySettings = false;
-            useProxyForCalls = false;
-            MessagesController.getGlobalMainSettings().edit()
-                    .putBoolean("proxy_enabled", false)
-                    .putBoolean("proxy_enabled_calls", false)
-                    .apply();
-            ConnectionsManager.setProxySettings(false, "", 0, "", "", "");
-        }
-
-        ArrayList<SharedConfig.ProxyInfo> remoteSeen = new ArrayList<>();
-        int added = 0;
-        if (snapshot.proxies != null) {
-            for (int i = snapshot.proxies.size() - 1; i >= 0; i--) {
-                SharedConfig.ProxyInfo candidate = snapshot.proxies.get(i);
-                if (candidate == null || containsProxyConfig(remoteSeen, candidate)) {
-                    continue;
-                }
-                remoteSeen.add(0, candidate);
-                boolean existed = containsProxyConfig(SharedConfig.proxyList, candidate);
-                SharedConfig.ProxyInfo stored = SharedConfig.addProxy(candidate);
-                if (!containsProxyConfig(managed, stored)) {
-                    managed.add(0, stored);
-                }
-                if (!existed) {
-                    added++;
-                }
-            }
-        }
-        BuiltInProxyClient.setManagedProxies(managed);
-        SharedConfig.saveProxyList();
-
-        // Fetching the Huanghun managed list is an explicit request to use it:
-        // select the first managed proxy, enable the proxy, and enable
-        // rotation with the shortest (5 second) failureover timeout. Persist
-        // every part of this state so the connection layer and the next app
-        // launch see the same settings as the UI.
-        boolean autoEnabled = enableFetchedProxyDefaults(managed);
-
-        NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.proxySettingsChanged);
-        fetchingBuiltInProxies = false;
-        updateRows(true);
-
-        if (getParentActivity() != null) {
-            StringBuilder status = new StringBuilder("原代理检测：有效 ").append(valid)
-                    .append(" 条，明确不可用 ").append(unavailable).append(" 条，未知并保留 ").append(unknown)
-                    .append(" 条（超时/未返回/检查异常）；已清除 ")
-                    .append(unavailable).append(" 条，新增黄昏定制代理 ").append(added).append(" 条。");
-            if (snapshot.proxies == null || snapshot.proxies.isEmpty()) {
-                status.append("服务器当前没有代理。");
-            }
-            if (removedCurrentProxy) {
-                status.append("当前所选代理不可用，已关闭代理及通话代理开关。");
-            }
-            if (autoEnabled) {
-                status.append("已自动开启代理和自动切换代理，切换时间设为5秒。");
-            }
-            Toast.makeText(getParentActivity(), status.toString(), Toast.LENGTH_LONG).show();
-        }
-    }
-
-    private boolean enableFetchedProxyDefaults(List<SharedConfig.ProxyInfo> managed) {
-        if (managed == null || managed.isEmpty()) {
-            return false;
-        }
-
-        SharedConfig.ProxyInfo selected = managed.get(0);
-        SharedConfig.currentProxy = selected;
-        useProxySettings = true;
-
-        SharedPreferences.Editor editor = MessagesController.getGlobalMainSettings().edit();
-        editor.putString("proxy_ip", selected.address);
-        editor.putString("proxy_pass", selected.password);
-        editor.putString("proxy_user", selected.username);
-        editor.putInt("proxy_port", selected.port);
-        editor.putString("proxy_secret", selected.secret);
-        editor.putBoolean("proxy_enabled", true);
-        editor.commit();
-
-        SharedConfig.proxyRotationEnabled = true;
-        // ROTATION_TIMEOUTS[0] is 5 seconds.
-        SharedConfig.proxyRotationTimeout = 0;
-        SharedConfig.saveConfig();
-        ConnectionsManager.setProxySettings(true, selected.address, selected.port,
-                selected.username, selected.password, selected.secret);
-        ProxyRotationController.onRotationSettingsChanged();
-        return true;
-    }
-
-    private boolean containsProxyConfig(List<SharedConfig.ProxyInfo> proxies, SharedConfig.ProxyInfo candidate) {
-        for (SharedConfig.ProxyInfo info : proxies) {
-            if (info.address.equals(candidate.address) && info.port == candidate.port
-                    && info.username.equals(candidate.username) && info.password.equals(candidate.password)
-                    && info.secret.equals(candidate.secret)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private void checkProxyList() {
@@ -1414,9 +1182,6 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                     textCell.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
                     if (position == proxySubscriptionRow) {
                         textCell.setTextAndValue(getString(R.string.hh_proxy_subscription), getProxySubscriptionStatus(), true);
-                    } else if (position == proxyFetchRow) {
-                        textCell.setText("获取黄昏🌇定制代理", true);
-                        textCell.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText6));
                     } else if (position == proxyAddRow) {
                         textCell.setText(getString(R.string.AddProxy), deleteAllRow != -1);
                     } else if (position == deleteAllRow) {
@@ -1525,7 +1290,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
-            return position == useProxyRow || position == rotationRow || position == callsRow || position == proxySubscriptionRow || position == proxyFetchRow || position == proxyAddRow || position == deleteAllRow || position >= proxyStartRow && position < proxyEndRow;
+            return position == useProxyRow || position == rotationRow || position == callsRow || position == proxySubscriptionRow || position == proxyAddRow || position == deleteAllRow || position >= proxyStartRow && position < proxyEndRow;
         }
 
         @Override
@@ -1572,8 +1337,6 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                 return -1;
             } else if (position == proxyShadowRow) {
                 return -2;
-            } else if (position == proxyFetchRow) {
-                return -12;
             } else if (position == proxySubscriptionRow) {
                 return -13;
             } else if (position == proxyAddRow) {
@@ -1603,7 +1366,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         public int getItemViewType(int position) {
             if (position == useProxyShadowRow || position == proxyShadowRow) {
                 return VIEW_TYPE_SHADOW;
-            } else if (position == proxyFetchRow || position == proxySubscriptionRow || position == proxyAddRow || position == deleteAllRow) {
+            } else if (position == proxySubscriptionRow || position == proxyAddRow || position == deleteAllRow) {
                 return VIEW_TYPE_TEXT_SETTING;
             } else if (position == useProxyRow || position == rotationRow || position == callsRow) {
                 return VIEW_TYPE_TEXT_CHECK;

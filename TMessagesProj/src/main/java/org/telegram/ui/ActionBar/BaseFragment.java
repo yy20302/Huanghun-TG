@@ -568,8 +568,7 @@ public abstract class BaseFragment {
             return;
         }
         final String name = getClass().getName();
-        boolean huanghunServiceScreen = name.equals("com.Huanghun.HuanghunServiceActivity")
-                || name.equals("com.Huanghun.HuanghunDeviceDetailsActivity");
+        boolean huanghunServiceScreen = name.equals("com.Huanghun.HuanghunDeviceDetailsActivity");
         if ((!name.startsWith("org.telegram.ui.") && !huanghunServiceScreen) || name.equals("org.telegram.ui.SettingsActivity")) return;
         final String simpleName = name.substring(name.lastIndexOf('.') + 1);
         // This covers the complete Settings -> Chat through Power Saving
@@ -587,7 +586,7 @@ public abstract class BaseFragment {
                 || simpleName.contains("WallpapersList") || simpleName.contains("PeerColor")
                 || simpleName.contains("Reactions") || simpleName.contains("PinnedReactions")
                 || simpleName.contains("Logout")
-                || simpleName.contains("HuanghunService") || simpleName.contains("HuanghunDeviceDetails");
+                || simpleName.contains("HuanghunDeviceDetails");
         // Huanghun iOS 液态水晶：不再只靠类名白名单。
         // 液态玻璃开关打开时，任何“还没有自己背景”（透明底）或仍是白底/灰底的
         // 页面都纳入玻璃化；开关关闭时完全回到原来的白名单行为，便于回退。

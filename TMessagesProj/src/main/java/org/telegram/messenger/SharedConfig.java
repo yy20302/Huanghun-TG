@@ -328,7 +328,7 @@ public class SharedConfig {
     public static boolean useSystemBoldFont;
     public static int fontSize = 16;
     public static boolean fontSizeIsDefault;
-    public static int bubbleRadius = 17;
+    public static int bubbleRadius = 22; // Liquid Glass bubble corners
     public static int ivFontSize = 16;
     public static boolean proxyRotationEnabled;
     public static int proxyRotationTimeout;
@@ -692,7 +692,7 @@ public class SharedConfig {
             repeatMode = getSafeInt(preferences, "repeatMode", 0);
             fontSize = getSafeInt(preferences, "fons_size", AndroidUtilities.isTablet() && !AndroidUtilities.isFold() ? 18 : 16);
             fontSizeIsDefault = !preferences.contains("fons_size");
-            bubbleRadius = getSafeInt(preferences, "bubbleRadius", 17);
+            bubbleRadius = getSafeInt(preferences, "bubbleRadius", 22);
             ivFontSize = getSafeInt(preferences, "iv_font_size", fontSize);
             allowBigEmoji = getSafeBoolean(preferences, "allowBigEmoji", true);
             useSystemEmoji = getSafeBoolean(preferences, "useSystemEmoji", false);
